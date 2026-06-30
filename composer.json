@@ -2,6 +2,7 @@
     "name": "nawasara/uptime",
     "description": "Uptime monitoring hub — reads Uptime Kuma data and displays it in the Nawasara dashboard",
     "type": "library",
+    "license": "proprietary",
     "require": {
         "php": "^8.2",
         "nawasara/ui": "*",
