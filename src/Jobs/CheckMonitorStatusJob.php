@@ -7,6 +7,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 use Nawasara\Alerting\Facades\Alerter;
 use Nawasara\Alerting\Models\AlertRule;
 use Nawasara\Uptime\Models\UptimeMonitor;
@@ -58,6 +59,8 @@ class CheckMonitorStatusJob implements ShouldQueue
 
         $alerter = Alerter::class;
         $key = 'uptime.monitor.down';
+        $minUptime = (float) config('nawasara-uptime.alerts.min_uptime_30d', 5);
+        $dilewati = 0;
 
         foreach (UptimeMonitor::query()->where('active', true)->get() as $monitor) {
             $target = (string) ($monitor->kuma_id ?: $monitor->id);
@@ -70,15 +73,37 @@ class CheckMonitorStatusJob implements ShouldQueue
                 continue;
             }
 
+            $uptime30 = $monitor->uptime_30d !== null ? (float) $monitor->uptime_30d : null;
+
+            // ⚠️ Yang sudah mati BERMINGGU-MINGGU dilewati.
+            //
+            // Di produksi banyak monitor ber-uptime 30 hari 0% — bukan
+            // kejadian baru, melainkan layanan yang memang sudah lama tidak
+            // ada. Memberitakannya tiap hari tidak memberi tahu apa pun yang
+            // belum diketahui, dan justru menenggelamkan situs yang BARU mati.
+            if ($minUptime > 0 && $uptime30 !== null && $uptime30 < $minUptime) {
+                $dilewati++;
+
+                continue;
+            }
+
             $alerter::fire($key, 'UptimeMonitor', $target, [
                 'label' => $monitor->name,
                 'alamat' => $monitor->url ?: $monitor->hostname,
                 'pesan' => $monitor->current_msg,
                 'terakhir_dicek' => $monitor->last_check_at?->toDateTimeString(),
+
+                // Dipakai NotifyDispatcher untuk memilih topik: WiFi publik
+                // punya penerima dan urgensi berbeda dari layanan dalam.
+                'tag' => $this->tagUtama($monitor),
                 'uptime_24jam' => $monitor->uptime_1d !== null
                     ? round((float) $monitor->uptime_1d, 2).'%'
                     : null,
             ]);
+        }
+
+        if ($dilewati > 0) {
+            Log::info("[uptime] {$dilewati} monitor dilewati — sudah mati berminggu-minggu (uptime 30 hari di bawah ambang)");
         }
     }
 
@@ -87,6 +112,32 @@ class CheckMonitorStatusJob implements ShouldQueue
      * memori proses, dan pekerja antrean yang tak pernah mendaftarkannya akan
      * melempar UnknownAlertRule saat memulihkan.
      */
+    /**
+     * Tag pertama monitor, apa adanya dari Kuma.
+     *
+     * Dipakai memilih topik. WiFi publik berbeda dari layanan dalam: yang
+     * menanganinya orang lain, dan matinya satu titik WiFi tidak menuntut
+     * tindakan yang sama dengan matinya basis data.
+     */
+    protected function tagUtama(UptimeMonitor $monitor): ?string
+    {
+        $tags = $monitor->tags;
+
+        if (is_string($tags)) {
+            $tags = json_decode($tags, true);
+        }
+
+        foreach ((array) $tags as $t) {
+            $nama = is_array($t) ? ($t['name'] ?? null) : $t;
+
+            if (is_string($nama) && $nama !== '') {
+                return $nama;
+            }
+        }
+
+        return null;
+    }
+
     protected function registerRules(): void
     {
         $alerter = Alerter::class;
@@ -97,7 +148,7 @@ class CheckMonitorStatusJob implements ShouldQueue
 
         $alerter::registerRule(AlertRule::make([
             'key' => 'uptime.monitor.down',
-            'severity' => 'critical',
+            'severity' => 'warning',
             'category' => 'ketersediaan',
 
             // Enam jam, bukan sehari: situs mati adalah keadaan yang menuntut

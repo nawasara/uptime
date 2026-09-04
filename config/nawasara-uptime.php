@@ -57,7 +57,19 @@ return [
     */
     'alerts' => [
         'enabled' => env('UPTIME_ALERTS_ENABLED', true),
-        'cooldown_minutes' => (int) env('UPTIME_ALERT_COOLDOWN', 360),
+        'cooldown_minutes' => (int) env('UPTIME_ALERT_COOLDOWN', 720),
+
+        // Monitor yang uptime 30 harinya di bawah ini DILEWATI.
+        //
+        // Di produksi (4 September 2026) 29 dari 73 monitor sedang mati, dan
+        // banyak di antaranya ber-uptime 30 hari 0% — bukan kejadian baru,
+        // melainkan layanan yang memang sudah lama tidak ada. Memberitakannya
+        // tiap hari tidak menambah satu pun keterangan, dan justru
+        // menenggelamkan situs yang BARU mati.
+        //
+        // Setel 0 untuk memberitakan semuanya, bila kelak daftarnya sudah
+        // dirapikan.
+        'min_uptime_30d' => (float) env('UPTIME_ALERT_MIN_UPTIME_30D', 5),
     ],
 
 ];
