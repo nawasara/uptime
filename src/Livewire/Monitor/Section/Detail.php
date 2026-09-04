@@ -37,11 +37,14 @@ class Detail extends Component
     #[Computed]
     public function heartbeats(): array
     {
-        if (! $this->monitor) return [];
+        if (! $this->monitor) {
+            return [];
+        }
 
         $reader = app(KumaReader::class);
         try {
             $hours = (int) config('nawasara-uptime.sparkline_hours', 24);
+
             return $reader->heartbeatsForMonitor($this->monitor->kuma_id, $hours);
         } finally {
             $reader->purge();
@@ -55,27 +58,29 @@ class Detail extends Component
     #[Computed]
     public function sparkline(): array
     {
-        $beats  = $this->heartbeats;
-        $total  = count($beats);
-        if ($total === 0) return [];
+        $beats = $this->heartbeats;
+        $total = count($beats);
+        if ($total === 0) {
+            return [];
+        }
 
         $buckets = 60; // 60 bars = ~24min each for 24h window
-        $size    = max(1, (int) ceil($total / $buckets));
-        $result  = [];
+        $size = max(1, (int) ceil($total / $buckets));
+        $result = [];
 
         foreach (array_chunk($beats, $size) as $chunk) {
             $statuses = array_column($chunk, 'status');
-            $pings    = array_filter(array_column($chunk, 'ping'));
+            $pings = array_filter(array_column($chunk, 'ping'));
 
             // Worst status wins — if any down, bucket is down
             $status = in_array(0, $statuses, true) ? 0
                 : (in_array(2, $statuses, true) ? 2 : 1);
 
             $result[] = [
-                'status'   => $status,
-                'count'    => count($chunk),
+                'status' => $status,
+                'count' => count($chunk),
                 'avg_ping' => count($pings) > 0 ? round(array_sum($pings) / count($pings)) : null,
-                'time'     => $chunk[0]->time ?? null,
+                'time' => $chunk[0]->time ?? null,
             ];
         }
 

@@ -8,6 +8,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Nawasara\DatabaseMonitor\Services\MysqlConnection;
+use Nawasara\Uptime\Jobs\CheckMonitorStatusJob;
 use Nawasara\Uptime\Jobs\SyncMonitorsJob;
 use Nawasara\Uptime\Services\KumaReader;
 use Symfony\Component\Finder\Finder;
@@ -42,8 +43,12 @@ class UptimeServiceProvider extends ServiceProvider
     protected function registerSchedule(): void
     {
         $this->app->booted(function () {
-            if (! $this->app->runningInConsole()) return;
-            if (! config('nawasara-uptime.scheduler.enabled', true)) return;
+            if (! $this->app->runningInConsole()) {
+                return;
+            }
+            if (! config('nawasara-uptime.scheduler.enabled', true)) {
+                return;
+            }
 
             $interval = max(1, (int) config('nawasara-uptime.sync_interval', 1));
             $schedule = $this->app->make(Schedule::class);
@@ -52,17 +57,27 @@ class UptimeServiceProvider extends ServiceProvider
                 ->name('nawasara-uptime:sync-monitors')
                 ->cron("*/{$interval} * * * *")
                 ->withoutOverlapping(5);
+
+            // Memberitakan situs yang mati — dipisah dari sinkronisasi dengan
+            // sengaja. Ditanam di dalamnya, ia ikut mati saat sinkronisasi
+            // mati, justru ketika keadaan paling tidak diketahui.
+            $schedule->call(fn () => CheckMonitorStatusJob::dispatch())
+                ->name('nawasara-uptime:check-monitor-status')
+                ->everyFiveMinutes()
+                ->withoutOverlapping(5);
         });
     }
 
     protected function registerLivewire(): void
     {
         $namespace = 'Nawasara\\Uptime\\Livewire';
-        $basePath  = __DIR__.'/Livewire';
+        $basePath = __DIR__.'/Livewire';
 
-        if (! is_dir($basePath)) return;
+        if (! is_dir($basePath)) {
+            return;
+        }
 
-        $finder = new Finder();
+        $finder = new Finder;
         $finder->files()->in($basePath)->name('*.php');
 
         foreach ($finder as $file) {

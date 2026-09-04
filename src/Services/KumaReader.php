@@ -92,11 +92,13 @@ class KumaReader
             $tagMap = collect($tags)->groupBy('monitor_id');
             $monitors = $monitors->map(function ($m) use ($tagMap) {
                 $m->tags = $tagMap->get($m->id, collect())->values();
+
                 return $m;
             });
         } else {
             $monitors = $monitors->map(function ($m) {
                 $m->tags = collect();
+
                 return $m;
             });
         }
@@ -121,11 +123,13 @@ class KumaReader
      */
     public function uptimeStats(array $monitorIds, array $windows = [1, 7, 30]): array
     {
-        if (empty($monitorIds)) return [];
+        if (empty($monitorIds)) {
+            return [];
+        }
 
         $placeholders = implode(',', array_fill(0, count($monitorIds), '?'));
         $maxDays = max($windows);
-        $since   = now()->subDays($maxDays)->startOfDay()->timestamp;
+        $since = now()->subDays($maxDays)->startOfDay()->timestamp;
 
         $rows = $this->conn()->select(<<<SQL
             SELECT monitor_id, timestamp, up, down
@@ -137,7 +141,7 @@ class KumaReader
 
         // Group by monitor_id and calculate per-window
         $grouped = collect($rows)->groupBy('monitor_id');
-        $result  = [];
+        $result = [];
 
         foreach ($monitorIds as $id) {
             $stats = $grouped->get($id, collect());
@@ -146,9 +150,9 @@ class KumaReader
             foreach ($windows as $days) {
                 $cutoff = now()->subDays($days)->startOfDay()->timestamp;
                 $window = $stats->filter(fn ($r) => $r->timestamp >= $cutoff);
-                $totalUp   = $window->sum('up');
+                $totalUp = $window->sum('up');
                 $totalDown = $window->sum('down');
-                $total     = $totalUp + $totalDown;
+                $total = $totalUp + $totalDown;
 
                 $entry["uptime_{$days}d"] = $total > 0
                     ? round(($totalUp / $total) * 100, 2)
@@ -170,12 +174,14 @@ class KumaReader
      * Returns [monitor_id => list<stdClass{status, ping, time}>].
      *
      * @param  list<int>  $monitorIds
-     * @param  int        $hours  How many hours back to fetch
+     * @param  int  $hours  How many hours back to fetch
      * @return array<int, list<object>>
      */
     public function heartbeats(array $monitorIds, int $hours = 24): array
     {
-        if (empty($monitorIds)) return [];
+        if (empty($monitorIds)) {
+            return [];
+        }
 
         $placeholders = implode(',', array_fill(0, count($monitorIds), '?'));
         $since = now()->subHours($hours)->toDateTimeString();
@@ -260,17 +266,21 @@ class KumaReader
             FROM {$this->t('monitor')} m
         SQL);
 
-        $total   = count($rows);
-        $paused  = 0;
-        $up      = 0;
-        $down    = 0;
+        $total = count($rows);
+        $paused = 0;
+        $up = 0;
+        $down = 0;
         $pending = 0;
 
         foreach ($rows as $r) {
-            if (! $r->active) { $paused++; continue; }
+            if (! $r->active) {
+                $paused++;
+
+                continue;
+            }
             match ((int) ($r->current_status ?? 2)) {
-                1       => $up++,
-                0       => $down++,
+                1 => $up++,
+                0 => $down++,
                 default => $pending++,
             };
         }

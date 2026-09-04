@@ -2,6 +2,7 @@
 
 namespace Nawasara\Uptime\Livewire\Monitor\Section;
 
+use Illuminate\Support\Carbon;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -60,7 +61,9 @@ class Table extends Component
                 if (in_array('paused', $this->statusFilter, true)) {
                     $codes = array_filter($this->statusFilter, fn ($s) => $s !== 'paused');
                     $q->where(function ($sub) use ($codes) {
-                        if (! empty($codes)) $sub->whereIn('current_status', $codes);
+                        if (! empty($codes)) {
+                            $sub->whereIn('current_status', $codes);
+                        }
                         $sub->orWhere('active', false);
                     });
                 } else {
@@ -71,7 +74,7 @@ class Table extends Component
                 // tags stored as JSON — use JSON_CONTAINS for MySQL
                 $q->whereRaw("JSON_CONTAINS(tags, JSON_ARRAY(JSON_OBJECT('name', ?)))", [$this->tagFilter]);
             })
-            ->orderByRaw("CASE WHEN active = 0 THEN 99 ELSE COALESCE(current_status, 2) END ASC")
+            ->orderByRaw('CASE WHEN active = 0 THEN 99 ELSE COALESCE(current_status, 2) END ASC')
             ->orderBy('name')
             ->paginate($this->perPage);
     }
@@ -80,7 +83,8 @@ class Table extends Component
     public function syncedAt(): ?string
     {
         $latest = UptimeMonitor::max('synced_at');
-        return $latest ? \Illuminate\Support\Carbon::parse($latest)->diffForHumans() : null;
+
+        return $latest ? Carbon::parse($latest)->diffForHumans() : null;
     }
 
     #[Computed]

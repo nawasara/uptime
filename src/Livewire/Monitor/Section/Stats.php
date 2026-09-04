@@ -22,16 +22,16 @@ class Stats extends Component
     #[Computed]
     public function summary(): array
     {
-        $all     = UptimeMonitor::all();
-        $active  = $all->where('active', true);
-        $paused  = $all->where('active', false)->count();
+        $all = UptimeMonitor::all();
+        $active = $all->where('active', true);
+        $paused = $all->where('active', false)->count();
 
         return [
-            'total'   => $all->count(),
-            'up'      => $active->where('current_status', UptimeMonitor::STATUS_UP)->count(),
-            'down'    => $active->where('current_status', UptimeMonitor::STATUS_DOWN)->count(),
+            'total' => $all->count(),
+            'up' => $active->where('current_status', UptimeMonitor::STATUS_UP)->count(),
+            'down' => $active->where('current_status', UptimeMonitor::STATUS_DOWN)->count(),
             'pending' => $active->whereIn('current_status', [UptimeMonitor::STATUS_PENDING, null])->count(),
-            'paused'  => $paused,
+            'paused' => $paused,
         ];
     }
 
