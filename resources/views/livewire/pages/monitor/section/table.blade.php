@@ -55,17 +55,10 @@
     <div wire:ignore data-filter-chips></div>
 
     {{-- Table --}}
-    <x-nawasara-ui::table stickyLast :headers="['Status', 'Nama', 'Tipe', 'Uptime 24h', 'Uptime 7d', 'Uptime 30d', 'Ping', 'Terakhir', '']">
+    <x-nawasara-ui::table stickyLast :headers="['Nama', 'Tipe', 'Uptime 24h', 'Uptime 7d', 'Uptime 30d', 'Ping', 'Terakhir', '']">
         <x-slot:table>
             @forelse ($this->rows as $monitor)
                 <tr class="hover:bg-neutral-50 dark:hover:bg-neutral-700/40">
-                    {{-- Status badge --}}
-                    <td class="px-4 py-2.5">
-                        <x-nawasara-ui::badge :color="$monitor->statusColor()">
-                            {{ $monitor->statusLabel() }}
-                        </x-nawasara-ui::badge>
-                    </td>
-
                     {{-- Name + target --}}
                     <td class="px-4 py-2.5">
                         <div class="text-sm font-medium text-neutral-800 dark:text-neutral-100 truncate max-w-[220px]">
@@ -84,6 +77,12 @@
                                 @endforeach
                             </div>
                         @endif
+                        {{-- Status di bawah nama, bukan kolom sendiri: terlihat tanpa menggulir ke kanan. --}}
+                        <div class="mt-1">
+                            <x-nawasara-ui::badge :color="$monitor->statusColor()">
+                                {{ $monitor->statusLabel() }}
+                            </x-nawasara-ui::badge>
+                        </div>
                     </td>
 
                     {{-- Type --}}
@@ -128,7 +127,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="9" class="px-4 py-8">
+                    <td colspan="8" class="px-4 py-8">
                         <x-nawasara-ui::empty-state
                             inline
                             icon="lucide-heart-pulse"
